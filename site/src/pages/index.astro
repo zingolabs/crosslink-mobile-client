@@ -152,24 +152,37 @@ releases[0].latest = true;
         <a class="download" href={releases[0].href}>Download</a>
       </section>
 
-      <section class="timeline" aria-label="Released versions">
-        <ul>
-          {
-            releases.map((r) => (
-              <li class:list={[{ latest: r.latest }]}>
-                <a class="version" href={r.href}>{r.version}</a>
-                <span class="date">{r.date}</span>
-                {r.links && (
-                  <span class="links">
-                    {r.links.map((l) => (
-                      <a href={l.href}>{l.label}</a>
-                    ))}
-                  </span>
-                )}
-              </li>
-            ))
-          }
-        </ul>
+      <section class="timeline">
+        <div
+          class="scroller"
+          role="region"
+          aria-label="Released versions"
+          tabindex="0"
+        >
+          <ul>
+            {
+              releases.map((r, i) => (
+                <li class:list={[{ latest: r.latest }]} style={`--i: ${i}`}>
+                  <div class="release">
+                    <a class="version" href={r.href}>
+                      {r.version}
+                    </a>
+                    <span class="date">{r.date}</span>
+                  </div>
+                  {r.links && (
+                    <div class="links">
+                      {r.links.map((l) => (
+                        <a href={l.href} aria-label={`${l.label}, ${r.version}`}>
+                          {l.label}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))
+            }
+          </ul>
+        </div>
       </section>
     </main>
   </body>
@@ -297,7 +310,77 @@ releases[0].latest = true;
   }
 </script>
 
+<script>
+  const MAX_FADE = 56;
+  const SCROLLBAR_HIDE_DELAY = 800;
+  const SCROLLBAR_REVEAL_ZONE = 24;
+  const scroller = document.querySelector<HTMLElement>('.scroller');
+
+  if (scroller) {
+    const update = () => {
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      const fade = (distance: number) =>
+        `${Math.min(Math.max(distance, 0), MAX_FADE)}px`;
+      scroller.style.setProperty('--fade-top', fade(scroller.scrollTop));
+      scroller.style.setProperty(
+        '--fade-bottom',
+        fade(max - scroller.scrollTop),
+      );
+      if (max > 1) {
+        scroller.tabIndex = 0;
+      } else {
+        scroller.removeAttribute('tabindex');
+      }
+    };
+
+    let hideTimer: number | undefined;
+    const revealScrollbar = () => {
+      scroller.toggleAttribute('data-scrollbar', true);
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(
+        () => scroller.removeAttribute('data-scrollbar'),
+        SCROLLBAR_HIDE_DELAY,
+      );
+    };
+
+    scroller.addEventListener(
+      'scroll',
+      () => {
+        update();
+        revealScrollbar();
+      },
+      { passive: true },
+    );
+    scroller.addEventListener('pointermove', (event) => {
+      const { right } = scroller.getBoundingClientRect();
+      if (right - event.clientX <= SCROLLBAR_REVEAL_ZONE) revealScrollbar();
+    });
+    const observer = new ResizeObserver(update);
+    observer.observe(scroller);
+    if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
+    update();
+  }
+</script>
+
 <style>
+  @property --thumb {
+    syntax: '<color>';
+    inherits: false;
+    initial-value: transparent;
+  }
+
+  @property --fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  @property --fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+
   html,
   body {
     height: 100%;
@@ -383,7 +466,7 @@ releases[0].latest = true;
     padding: 16px 56px;
     text-decoration: none;
     transition:
-      transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+      transform 160ms var(--ease-out),
       background-color 160ms ease,
       box-shadow 160ms ease;
   }
@@ -408,29 +491,72 @@ releases[0].latest = true;
     border-radius: 999px;
   }
 
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    max-height: min(560px, 100dvh - 2 * clamp(32px, 10vh, 96px));
+    border-radius: 12px;
+  }
+
+  .timeline:has(.scroller:focus-visible) {
+    outline: 2px solid var(--ink-soft);
+    outline-offset: 10px;
+  }
+
+  .scroller {
+    min-height: 0;
+    overflow: hidden auto;
+    padding: 8px 20px 8px 0;
+    scroll-padding-block: 64px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--thumb) transparent;
+    transition: --thumb 300ms ease;
+    outline: none;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--fade-top),
+      #000 calc(100% - var(--fade-bottom)),
+      transparent
+    );
+  }
+
+  .scroller[data-scrollbar] {
+    --thumb: var(--dot);
+    transition: none;
+  }
+
   .timeline ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    position: relative;
-  }
-
-  .timeline ul::before {
-    content: '';
-    position: absolute;
-    left: 5px;
-    top: 12px;
-    bottom: 12px;
-    width: 1px;
-    background: var(--line);
   }
 
   .timeline li {
+    --dot-top: 4px;
     position: relative;
     padding-left: 36px;
-    padding-bottom: 44px;
+    padding-bottom: 36px;
     display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px 16px;
+    transition:
+      opacity 300ms var(--ease-out),
+      transform 300ms var(--ease-out);
+    transition-delay: calc(var(--i) * 40ms);
+  }
+
+  .timeline li.latest {
+    --dot-top: 12px;
     flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 18px;
+    padding-bottom: 44px;
   }
 
   .timeline li:last-child {
@@ -441,19 +567,50 @@ releases[0].latest = true;
     content: '';
     position: absolute;
     left: 0;
-    top: 7px;
-    width: 11px;
-    height: 11px;
+    top: var(--dot-top);
+    box-sizing: border-box;
+    width: 13px;
+    height: 13px;
     border-radius: 50%;
-    background: var(--bg);
     border: 2px solid var(--dot);
+    transition: border-color 160ms ease;
+  }
+
+  .timeline li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 6px;
+    top: calc(var(--dot-top) + 19px);
+    bottom: 2px;
+    width: 1px;
+    background: var(--line);
+  }
+
+  .timeline li:focus-within::before {
+    border-color: var(--ink-soft);
+    transition: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .timeline li:hover::before {
+      border-color: var(--ink-soft);
+    }
   }
 
   .timeline li.latest::before {
     border-color: var(--ink);
+    background: var(--ink);
+  }
+
+  .release {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
   }
 
   .version {
+    overflow-wrap: anywhere;
     font-size: 16px;
     font-weight: 600;
     letter-spacing: 0.1px;
@@ -462,11 +619,24 @@ releases[0].latest = true;
     text-underline-offset: 5px;
     text-decoration-thickness: 1px;
     text-decoration-color: rgba(214, 211, 202, 0.35);
-    transition: text-decoration-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition:
+      transform 160ms var(--ease-out),
+      text-decoration-color 160ms ease;
   }
 
-  .version:hover {
-    text-decoration: underline;
+  .version:active,
+  .links a:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .version:hover {
+      text-decoration: underline;
+    }
+
+    .links a:hover {
+      text-decoration-color: var(--ink);
+    }
   }
 
   .date {
@@ -492,12 +662,12 @@ releases[0].latest = true;
   }
 
   .links {
-    margin-top: 18px;
     display: flex;
-    gap: 28px;
+    gap: 24px;
   }
 
   .links a {
+    position: relative;
     font-family: 'Space Grotesk Variable', system-ui, sans-serif;
     font-size: 15px;
     font-weight: 500;
@@ -507,39 +677,57 @@ releases[0].latest = true;
     text-underline-offset: 5px;
     text-decoration-thickness: 1px;
     text-decoration-color: rgba(228, 225, 216, 0.35);
-    transition: text-decoration-color 160ms cubic-bezier(0.23, 1, 0.32, 1);
+    transition:
+      transform 160ms var(--ease-out),
+      text-decoration-color 160ms ease;
   }
 
-  .links a:hover {
-    text-decoration-color: var(--ink);
+  .links a::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
   }
 
   .links a:focus-visible {
     border-radius: 4px;
   }
 
-  .intro,
-  .timeline {
-    opacity: 1;
-    transition: opacity 500ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .timeline {
-    transition-delay: 60ms;
+  .intro {
+    transition: opacity 300ms var(--ease-out);
   }
 
   @starting-style {
     .intro,
-    .timeline {
+    .timeline li {
       opacity: 0;
+    }
+
+    .timeline li {
+      transform: translateY(8px);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .download,
     .links a,
-    .version {
+    .version,
+    .timeline li::before {
       transition: none;
+    }
+
+    .timeline li {
+      transition: opacity 300ms ease;
+    }
+
+    .version:active,
+    .links a:active {
+      transform: none;
+    }
+
+    @starting-style {
+      .timeline li {
+        transform: none;
+      }
     }
 
     .download:hover {
@@ -547,14 +735,25 @@ releases[0].latest = true;
     }
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 860px) and (min-height: 521px), (max-width: 600px) {
     main {
-      height: auto;
-      min-height: 100dvh;
-      grid-template-columns: 1fr;
-      row-gap: 88px;
-      padding-block: clamp(56px, 12vh, 96px);
-      align-content: center;
+      height: max(100dvh, 600px);
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      align-items: start;
+      row-gap: clamp(40px, 7vh, 72px);
+      padding-block: clamp(32px, 8vh, 80px) 40px;
+      box-sizing: border-box;
+    }
+
+    .download {
+      margin-top: clamp(28px, 5vh, 48px);
+    }
+
+    .timeline {
+      width: 100%;
+      max-width: 480px;
+      max-height: 100%;
     }
   }
 </style>

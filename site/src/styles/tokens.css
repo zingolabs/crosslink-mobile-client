@@ -5,6 +5,7 @@
   --ink-soft: #d6d3ca;
   --accent: #1c78d2;
   --on-accent: #ffffff;
-  --line: #2a2a2b;
-  --dot: #3c3c3d;
+  --line: #3c3c3d;
+  --dot: #74726c;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
